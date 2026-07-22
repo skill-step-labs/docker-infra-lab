@@ -1,0 +1,87 @@
+name: docker-infra-lab
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/api
+          file: ./apps/api/Dockerfile
+          push: false
+          tags: docker-infra-lab-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/web
+          file: ./apps/web/Dockerfile
+          push: false
+          tags: docker-infra-lab-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    needs: [docker-build]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start stack
+        run: docker compose up -d --build
+
+      - name: Wait for readiness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8080/readyz >/dev/null; then
+              echo "ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "stack not ready"
+          docker compose ps
+          docker compose logs --no-color
+          exit 1
+
+      - name: Smoke test endpoints
+        run: |
+          curl -sf http://localhost:8080/ | head -c 200
+          curl -sf http://localhost:8080/api/info | tee /tmp/info.json
+          curl -sf -X POST http://localhost:8080/api/visits \
+            -H 'content-type: application/json' \
+            -d '{"path":"/ci"}'
+          curl -sf http://localhost:8080/api/visits | tee /tmp/visits.json
+          curl -sf http://localhost:8080/metrics | head -n 20
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

@@ -1,0 +1,9 @@
+# API는 호스트에서 실행하고, DB/Redis만 컨테이너로 쓰는 개발용 오버레이
+services:
+  db:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6379:6379"

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Docker Infra Lab</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">docker-infra-lab</p>
+      <h1>컨테이너로 묶은 작은 풀스택</h1>
+      <p class="lead">
+        Nginx → Web/API → Postgres/Redis → Prometheus/Grafana 흐름을 직접 돌려보며
+        Docker 경험을 쌓는 랩입니다.
+      </p>
+
+      <div class="actions">
+        <button id="ping">API 호출</button>
+        <button id="visit" class="secondary">방문 기록</button>
+      </div>
+
+      <pre id="output">버튼을 누르면 API 응답이 여기에 표시됩니다.</pre>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>
