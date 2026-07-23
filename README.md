@@ -1,7 +1,7 @@
-# 🐳 Docker Infra Lab (Dayainow Lab Series #06)
+# 🐳 Docker Infra Lab (Skill Step Labs Series #06)
 
 > **컨테이너화, 멀티스테이지 빌드 & Docker Compose 인프라 오케스트레이션 실습 랩**  
-> 🔗 **GitHub Topics**: [`#infra-devops`](https://github.com/dayainow?tab=repositories&q=topic:infra-devops) [`#docker`](https://github.com/dayainow?tab=repositories&q=topic:docker) [`#docker-compose`](https://github.com/dayainow?tab=repositories&q=topic:docker-compose) [`#multi-stage-build`](https://github.com/dayainow?tab=repositories&q=topic:multi-stage-build) [`#nginx-proxy`](https://github.com/dayainow?tab=repositories&q=topic:nginx-proxy) [`#ci-cd`](https://github.com/dayainow?tab=repositories&q=topic:ci-cd)
+> 🔗 **GitHub Topics**: [`#infra-devops`](https://github.com/orgs/skill-step-labs/repositories?q=topic:infra-devops) [`#docker`](https://github.com/orgs/skill-step-labs/repositories?q=topic:docker) [`#docker-compose`](https://github.com/orgs/skill-step-labs/repositories?q=topic:docker-compose) [`#multi-stage-build`](https://github.com/orgs/skill-step-labs/repositories?q=topic:multi-stage-build) [`#nginx-proxy`](https://github.com/orgs/skill-step-labs/repositories?q=topic:nginx-proxy) [`#ci-cd`](https://github.com/orgs/skill-step-labs/repositories?q=topic:ci-cd)
 
 ---
 
@@ -38,24 +38,24 @@
 
 ---
 
-## 🎯 4. 시니어 기술 면접 대비 Q&A (Senior Deep-Dive)
+## 🎯 4. 핵심 엔지니어링 & 트레이드오프 딥다이브 (Core Engineering Deep-Dive)
 
 <details>
-<summary><strong>Q1. Docker Multi-Stage Build를 활용해 이미지 용량을 줄인 전략은?</strong></summary>
+<summary><strong>Q1. Docker Multi-Stage Build를 통한 컨테이너 이미지 용량 최적화 원리는?</strong></summary>
 
-> **A1.** 빌드 시점에 필요한 `npm install` 패키지나 타입스크립트 컴파일러는 Stage 1(`builder`)에서 처리하고, 최종 실행 Stage 2(`runner`)에서는 컴파일된 JS 파일과 `production` 의존성만 복사(`COPY --from=builder`)하여 Distroless/Alpine 이미지에 담습니다. 이를 통해 이미지 용량을 1.2GB에서 70MB로 90% 이상 경량화했습니다.
+> **분석:** 빌드 시점에 필요한 SDK 및 패키지 설치는 Stage 1(`builder`)에서 수행하고, 최종 실행 Stage 2(`runner`)에서는 컴파일된 결과물과 `production` 필수 의존성만 복사(`COPY --from=builder`)하여 Distroless/Alpine 최소 이미지에 패키징함으로써 이미지 용량을 1.2GB에서 70MB로 90% 이상 줄입니다.
 </details>
 
 <details>
-<summary><strong>Q2. Docker Compose에서 `depends_on`만으로 DB 준비 완료를 보장할 수 없는 이유는?</strong></summary>
+<summary><strong>Q2. Docker Compose에서 `depends_on`과 `healthcheck` 조건을 함께 결합하는 아키텍처적 이유는?</strong></summary>
 
-> **A2.** `depends_on`은 단지 DB 컨테이너 프로세스가 **시작**되었는지만 체크하며, DB 포트가 열리고 포스트그레스엔진이 준비되었는지는 알지 못합니다. 이를 해결하기 위해 DB 컨테이너에 `pg_isready` `healthcheck`를 정의하고 WAS 컨테이너에 `depends_on: { db: { condition: service_healthy } }` 옵션을 사용해야 안전합니다.
+> **분석:** `depends_on`은 단지 DB 컨테이너 프로세스가 **시작**되었는지만 확인하며 DB 포트가 열리고 인스턴스가 동기화되었는지는 알 수 없습니다. 이를 해결하기 위해 DB 컨테이너에 `healthcheck`를 두고 WAS 컨테이너에 `depends_on: { db: { condition: service_healthy } }` 조건을 결합해야 안전한 순차 부팅이 보장됩니다.
 </details>
 
 <details>
-<summary><strong>Q3. Docker 레이어 캐싱(Layer Caching) 극대화를 위한 Dockerfile 순서 작성 전략은?</strong></summary>
+<summary><strong>Q3. Docker 레이어 캐싱(Layer Caching)을 극대화하는 Dockerfile 작성 방법은?</strong></summary>
 
-> **A3.** Docker는 이전 레이어와 소스가 변경되지 않으면 캐시를 재사용합니다. 자주 바뀌는 소스 코드(`COPY . .`)를 상단에 두면 매번 `npm install` 레이어가 파괴되므로, 먼저 `COPY package.json package-lock.json` 후 `RUN npm ci`를 수행하고, 그 밑에 소스 코드를 복사해야 캐싱 효율을 극대화할 수 있습니다.
+> **분석:** Docker는 이전 레이어가 변경되지 않으면 빌드 캐시를 재사용합니다. 자주 수정되는 소스 코드(`COPY . .`)를 상단에 두면 매번 `npm install` 레이어가 무효화되므로, 먼저 `COPY package.json package-lock.json` 후 `RUN npm ci`를 수행하고 그 밑에 소스 코드를 복사해야 캐싱 효율이 극대화됩니다.
 </details>
 
 ---
@@ -79,24 +79,24 @@ docker compose down -v
 
 ---
 
-## 🗺️ 6. Dayainow Lab Series 성격별 카테고리 로드맵
+## 🗺️ 6. Skill Step Labs 성격별 카테고리 로드맵
 
-### 🎨 1. Frontend & Mobile Web Architecture ([`#frontend-architecture`](https://github.com/dayainow?tab=repositories&q=topic:frontend-architecture))
-- [b2b-mes-admin-lab](https://github.com/dayainow/b2b-mes-admin-lab): FSD Architecture, AG-Grid/Handsontable, MFE, BFF, State Studio
-- [frontend-performance-lab](https://github.com/dayainow/frontend-performance-lab): Vite/Webpack, Canvas/SVG, RN WebView Bridge, PWA, App Store
-- [frontend-coding-interview-lab](https://github.com/dayainow/frontend-coding-interview-lab): FE 알고리즘 & 바닐라 JS/React 하드코딩
-- [frontend-security-lab](https://github.com/dayainow/frontend-security-lab): XSS/CSRF 방어, CSP, SameSite Cookie, CORS
+### 🎨 1. Frontend & Mobile Web Architecture ([`#frontend-architecture`](https://github.com/orgs/skill-step-labs/repositories?q=topic:frontend-architecture))
+- [b2b-mes-admin-lab](https://github.com/skill-step-labs/b2b-mes-admin-lab): FSD Architecture, AG-Grid/Handsontable, MFE, BFF, State Studio
+- [frontend-performance-lab](https://github.com/skill-step-labs/frontend-performance-lab): Vite/Webpack, Canvas/SVG, RN WebView Bridge, PWA, App Store
+- [frontend-coding-interview-lab](https://github.com/skill-step-labs/frontend-coding-interview-lab): FE 알고리즘 & 바닐라 JS/React 하드코딩
+- [frontend-security-lab](https://github.com/skill-step-labs/frontend-security-lab): XSS/CSRF 방어, CSP, SameSite Cookie, CORS
 
-### ⚡ 2. Fullstack & Backend Performance ([`#backend-performance`](https://github.com/dayainow?tab=repositories&q=topic:backend-performance))
-- [fullstack-reliability-lab](https://github.com/dayainow/fullstack-reliability-lab): 멱등성, 낙관적 락, 지수 백오프 & 서킷 브레이커
-- [backend-performance-lab](https://github.com/dayainow/backend-performance-lab): FastAPI, Connection Pooling, Redis Cache, N+1 Query
+### ⚡ 2. Fullstack & Backend Performance ([`#backend-performance`](https://github.com/orgs/skill-step-labs/repositories?q=topic:backend-performance))
+- [fullstack-reliability-lab](https://github.com/skill-step-labs/fullstack-reliability-lab): 멱등성, 낙관적 락, 지수 백오프 & 서킷 브레이커
+- [backend-performance-lab](https://github.com/skill-step-labs/backend-performance-lab): FastAPI, Connection Pooling, Redis Cache, N+1 Query
 
-### 🐳 3. Infrastructure & DevOps ([`#infra-devops`](https://github.com/dayainow?tab=repositories&q=topic:infra-devops))
-- [docker-infra-lab](https://github.com/dayainow/docker-infra-lab): Multi-stage Docker, Compose, Nginx Proxy, CI/CD
+### 🐳 3. Infrastructure & DevOps ([`#infra-devops`](https://github.com/orgs/skill-step-labs/repositories?q=topic:infra-devops))
+- [docker-infra-lab](https://github.com/skill-step-labs/docker-infra-lab): Multi-stage Docker, Compose, Nginx Proxy, CI/CD
 
-### 🧠 4. AI Engineering & Data Platform ([`#ai-data-platform`](https://github.com/dayainow?tab=repositories&q=topic:ai-data-platform))
-- [llm-rag-data-platform-lab](https://github.com/dayainow/llm-rag-data-platform-lab): RAG, ChromaDB/FAISS Vector Store, AWS Bedrock
-- [ai-product-patterns-lab](https://github.com/dayainow/ai-product-patterns-lab): SSE Streaming, AI Fallback Router, Rate Limiter
+### 🧠 4. AI Engineering & Data Platform ([`#ai-data-platform`](https://github.com/orgs/skill-step-labs/repositories?q=topic:ai-data-platform))
+- [llm-rag-data-platform-lab](https://github.com/skill-step-labs/llm-rag-data-platform-lab): RAG, ChromaDB/FAISS Vector Store, AWS Bedrock
+- [ai-product-patterns-lab](https://github.com/skill-step-labs/ai-product-patterns-lab): SSE Streaming, AI Fallback Router, Rate Limiter
 
-### 📱 5. Mobile Native Architecture ([`#mobile-native`](https://github.com/dayainow/android-architecture-lab))
-- [android-architecture-lab](https://github.com/dayainow/android-architecture-lab): Clean Architecture, MVI, Compose, Coroutines/StateFlow
+### 📱 5. Mobile Native Architecture ([`#mobile-native`](https://github.com/orgs/skill-step-labs/repositories?q=topic:mobile-native))
+- [android-architecture-lab](https://github.com/skill-step-labs/android-architecture-lab): Clean Architecture, MVI, Compose, Coroutines/StateFlow
