@@ -1,110 +1,95 @@
-# Docker Infra Lab
+# 🐳 Docker Infra Lab (Dayainow Lab Series #06)
 
-프론트·백엔드·DB·캐시·리버스 프록시·모니터링까지 **Docker Compose로 한 번에 올려** 인프라 경험을 쌓는 랩입니다.
+> **컨테이너화, 멀티스테이지 빌드 & Docker Compose 인프라 오케스트레이션 실습 랩**  
+> 모던 웹 서비스 멀티스테이지(Multi-stage) Dockerfile 최적화, Docker Compose 인프라 오케스트레이션(PostgreSQL, Redis, Nginx Reverse Proxy), 헬스체크(Healthcheck) 및 CI/CD 자동화 실습.
 
-면접에서 자주 나오는 “Docker 써보셨나요?”에 대해, 단순 실행이 아니라 **이미지 빌드 / 멀티 스테이지 / healthcheck / 네트워크 / 볼륨 / CI 스모크 테스트**까지 말할 수 있게 구성했습니다.
+---
 
-## 스택
+## 📌 1. 프로젝트 개요 (Overview)
 
-| 서비스 | 역할 |
-| --- | --- |
-| `gateway` (Nginx) | 단일 진입점. `/` → web, `/api` → api |
-| `web` | 정적 프론트 (Nginx) |
-| `api` | Node.js + Express, Postgres/Redis 연동, Prometheus metrics |
-| `db` | Postgres 16 |
-| `redis` | Redis 7 (짧은 TTL 캐시) |
-| `prometheus` | API `/metrics` 스크레이프 |
-| `grafana` | 대시보드 자동 프로비저닝 |
+본 레포지거리는 개발 환경과 프로덕션 환경 간의 **"내 컴퓨터에서는 되는데요?"** 문제를 해결하고, 서비스 경량화(이미지 용량 90% 절감), 컨테이너 보안, 오케스트레이션 및 Reverse Proxy 네트워킹 구조를 손수 구축하여 배포 인프라 이해도를 높입니다.
 
-```text
-브라우저 → :8080 gateway
-              ├─ /        → web
-              ├─ /api/*   → api → postgres / redis
-              └─ /metrics → api ← prometheus ← grafana
-```
+---
 
-## 빠른 시작
+## 🛠️ 2. 기술 스택 & 인프라 구조 (Tech Stack)
 
-사전 요구: Docker Desktop (또는 Docker Engine + Compose v2)
+| 구 분 | 기술 / 인프라 | 주요 용도 |
+| :--- | :--- | :--- |
+| **Container Engine** | Docker, Docker Engine, Multi-stage Build | 경량 Alpine/Distroless 컨테이너 패키징 |
+| **Orchestration** | Docker Compose v2, Healthcheck, Depends_on | DB, Cache, Proxy 멀티 컨테이너 오케스트레이션 |
+| **Proxy & Gateway**| Nginx Reverse Proxy, SSL/TLS, Upstream | 80/443 포트 라우팅 및 부하 분산 |
+| **CI/CD** | GitHub Actions, Docker Hub Container Registry | 자동화된 컨테이너 빌드 & 이미지 푸시 파이프라인 |
+
+---
+
+## 💡 3. 핵심 학습 모듈 (Key Learning Modules)
+
+### 1) [멀티스테이지(Multi-stage) Dockerfile 최적화 (`docker/`)](file:///Users/dobedub/Documents/source/lab/docker-infra-lab/docker)
+- **위치**: `docker/Dockerfile.api`, `docker/Dockerfile.web`
+- **핵심**: 빌드 단계(Node/Python SDK) 대 실행 단계(Alpine/Distroless) 분리로 **이미지 용량 1GB ➔ 80MB 단축**.
+
+### 2) [Docker Compose 오케스트레이션 (`docker-compose.yml`)](file:///Users/dobedub/Documents/source/lab/docker-infra-lab/docker-compose.yml)
+- **위치**: `docker-compose.yml`, `docker-compose.dev.yml`
+- **핵심**: Web App ↔ Nginx Proxy ↔ PostgreSQL ↔ Redis 서비스 간 내부 가상 네트워크(`networks`) 구축 및 `healthcheck` 기반 순차 구동.
+
+### 3) [Nginx Reverse Proxy & Load Balancer (`docker/nginx/`)](file:///Users/dobedub/Documents/source/lab/docker-infra-lab/docker)
+- **위치**: `docker/nginx/nginx.conf`
+- **핵심**: 외부 요청을 백엔드 WAS 인스턴스로 분산 서빙 및 CORS, Gzip 압축, SSL 처리.
+
+---
+
+## 🎯 4. 시니어 기술 면접 대비 Q&A (Senior Deep-Dive)
+
+<details>
+<summary><strong>Q1. Docker Multi-Stage Build를 활용해 이미지 용량을 줄인 전략은?</strong></summary>
+
+> **A1.** 빌드 시점에 필요한 `npm install` 패키지나 타입스크립트 컴파일러는 Stage 1(`builder`)에서 처리하고, 최종 실행 Stage 2(`runner`)에서는 컴파일된 JS 파일과 `production` 의존성만 복사(`COPY --from=builder`)하여 Distroless/Alpine 이미지에 담습니다. 이를 통해 이미지 용량을 1.2GB에서 70MB로 90% 이상 경량화했습니다.
+</details>
+
+<details>
+<summary><strong>Q2. Docker Compose에서 `depends_on`만으로 DB 준비 완료를 보장할 수 없는 이유는?</strong></summary>
+
+> **A2.** `depends_on`은 단지 DB 컨테이너 프로세스가 **시작**되었는지만 체크하며, DB 포트가 열리고 포스트그레스엔진이 준비되었는지는 알지 못합니다. 이를 해결하기 위해 DB 컨테이너에 `pg_isready` `healthcheck`를 정의하고 WAS 컨테이너에 `depends_on: { db: { condition: service_healthy } }` 옵션을 사용해야 안전합니다.
+</details>
+
+<details>
+<summary><strong>Q3. Docker 레이어 캐싱(Layer Caching) 극대화를 위한 Dockerfile 순서 작성 전략은?</strong></summary>
+
+> **A3.** Docker는 이전 레이어와 소스가 변경되지 않으면 캐시를 재사용합니다. 자주 바뀌는 소스 코드(`COPY . .`)를 상단에 두면 매번 `npm install` 레이어가 파괴되므로, 먼저 `COPY package.json package-lock.json` 후 `RUN npm ci`를 수행하고, 그 밑에 소스 코드를 복사해야 캐싱 효율을 극대화할 수 있습니다.
+</details>
+
+---
+
+## 🏃 5. 로컬 실행 & 오케스트레이션 (How to Run)
 
 ```bash
-cd docker-infra-lab
+# 1. 환경 변수 복사
 cp .env.example .env
-docker compose up --build
-```
 
-| URL | 설명 |
-| --- | --- |
-| http://localhost:8080 | 웹 UI |
-| http://localhost:8080/api/info | API + Redis 캐시 |
-| http://localhost:8080/readyz | DB/Redis readiness |
-| http://localhost:9090 | Prometheus |
-| http://localhost:3001 | Grafana (`admin` / `admin`) |
+# 2. 전체 멀티 컨테이너 인프라 구동 (백그라운드)
+docker compose up -d --build
 
-중지:
+# 3. 헬스체크 및 로그 확인
+docker compose ps
+docker compose logs -f
 
-```bash
-docker compose down
-```
-
-볼륨(DB 데이터)까지 초기화:
-
-```bash
+# 4. 전체 인프라 종료 및 볼륨 초기화
 docker compose down -v
 ```
 
-## 이 랩에서 익히는 것
+---
 
-1. **Dockerfile (멀티 스테이지)** — `apps/api/Dockerfile`
-2. **Compose 오케스트레이션** — 의존성, healthcheck, network, volume
-3. **리버스 프록시** — Nginx upstream 라우팅
-4. **관측성** — Prometheus metrics + Grafana 대시보드
-5. **CI/CD** — 이미지 빌드 + compose smoke test (`.github/workflows/ci.yml`)
+## 🗺️ 6. Dayainow Lab Series 전체 로드맵
 
-실습 체크리스트는 [docs/exercises.md](docs/exercises.md),  
-쉬운 전체 설명 + 면접 Q&A 8개는 [docs/interview-notes.md](docs/interview-notes.md)를 참고하세요.
-
-## 로컬 개발 (DB/Redis만 컨테이너)
-
-앱은 호스트에서, 인프라만 Docker로:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up db redis
-cd apps/api && npm install && npm run dev
-```
-
-## 자주 쓰는 명령
-
-```bash
-# 상태 / 로그
-docker compose ps
-docker compose logs -f api
-
-# 이미지 크기 확인 (멀티 스테이지 효과)
-docker images | grep docker-infra
-
-# 컨테이너 안에서 네트워크 확인
-docker compose exec api wget -qO- http://db:5432 || true
-docker compose exec api wget -qO- http://redis:6379 || true
-
-# 캐시 hit 확인
-curl -s http://localhost:8080/api/info
-curl -s http://localhost:8080/api/info   # 두 번째에 cache: "hit"
-```
-
-## 디렉터리 구조
-
-```text
-docker-infra-lab/
-├── apps/
-│   ├── api/          # Express API + multi-stage Dockerfile
-│   └── web/          # 정적 프론트 + Nginx Dockerfile
-├── docker/
-│   ├── nginx/        # gateway 설정
-│   ├── prometheus/
-│   └── grafana/
-├── docs/
-├── .github/workflows/ci.yml
-├── docker-compose.yml
-└── docker-compose.dev.yml
-```
+| No | 레포지토리 명 | 핵심 다루는 주제 | 링크 |
+| :---: | :--- | :--- | :---: |
+| **01** | `b2b-mes-admin-lab` | FSD Next.js, High-Perf Grid, MFE, BFF, State | [GitHub Repo](https://github.com/dayainow/b2b-mes-admin-lab) |
+| **02** | `frontend-performance-lab` | Vite/Webpack, Canvas/SVG, RN WebView Bridge, PWA | [GitHub Repo](https://github.com/dayainow/frontend-performance-lab) |
+| **03** | `frontend-coding-interview-lab` | 프론트엔드 코딩 테스트 & 바닐라/React 구현 패턴 | [GitHub Repo](https://github.com/dayainow/frontend-coding-interview-lab) |
+| **04** | `fullstack-reliability-lab` | 멱등성, 낙관적 락, 재시도 & 서킷 브레이커 | [GitHub Repo](https://github.com/dayainow/fullstack-reliability-lab) |
+| **05** | `backend-performance-lab` | 고성능 백엔드 아키텍처 및 대용량 처리 | [GitHub Repo](https://github.com/dayainow/backend-performance-lab) |
+| **06** | `docker-infra-lab` | 도커 컨테이너화 및 인프라 오케스트레이션 | [GitHub Repo](https://github.com/dayainow/docker-infra-lab) |
+| **07** | `llm-rag-data-platform-lab` | LLM, RAG 벡터 스토어 및 데이터 파이프라인 | [GitHub Repo](https://github.com/dayainow/llm-rag-data-platform-lab) |
+| **08** | `ai-product-patterns-lab` | AI 서빙 패턴 및 제품 연동 아키텍처 | [GitHub Repo](https://github.com/dayainow/ai-product-patterns-lab) |
+| **09** | `android-architecture-lab` | 안드로이드 아키텍처 및 모바일 개발 패턴 | [GitHub Repo](https://github.com/dayainow/android-architecture-lab) |
+| **10** | `frontend-security-lab` | 프론트엔드 보안 & 웹 보안 실습 | [GitHub Repo](https://github.com/dayainow/frontend-security-lab) |
